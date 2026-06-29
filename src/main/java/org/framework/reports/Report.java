@@ -1,106 +1,81 @@
 package org.framework.reports;
 
-import java.io.IOException;
-import java.util.Arrays;
-import java.util.List;
-
-import com.aventstack.extentreports.ExtentReporter;
 import com.aventstack.extentreports.ExtentReports;
 import com.aventstack.extentreports.ExtentTest;
 import com.aventstack.extentreports.MediaEntityBuilder;
 import com.aventstack.extentreports.Status;
-import com.aventstack.extentreports.StatusConfigurator;
-import com.aventstack.extentreports.reporter.ExtentHtmlReporter;
-import com.aventstack.extentreports.reporter.configuration.Theme;
+import com.aventstack.extentreports.reporter.ExtentSparkReporter;
 
 public class Report {
-    private static ExtentReports extentReport;
-    private static ExtentTest logger;
 
-    public Report() {
-    }
+    private static ExtentReports extent;
+    private static ExtentTest test;
 
-    public static void create(String title, String description) {
-        ExtentHtmlReporter htmlReporter = new ExtentHtmlReporter(getNewReportPath());
-        htmlReporter.config().setDocumentTitle(title);
-        htmlReporter.config().setReportName(description);
-        htmlReporter.config().setEncoding("UTF-8");
-        htmlReporter.config().setTheme(Theme.DARK);
-        defineStatusHierarchy();
-        extentReport = new ExtentReports();
-        extentReport.attachReporter(new ExtentReporter[]{htmlReporter});
-    }
-
-    public static void startTest(String testDescription) {
-        if (extentReport == null) {
-            create("TEST SUITE", testDescription);
+    // Inicializa o gerenciador de relatórios (chame no início da execução dos testes)
+    public static void initReport(String reportName) {
+        if (extent == null) {
+            ExtentSparkReporter spark = new ExtentSparkReporter("target/reports/" + reportName + ".html");
+            extent = new ExtentReports();
+            extent.attachReporter(spark);
         }
-
-        logger = extentReport.createTest(testDescription);
     }
 
-    public static void log(Status logStatus, String message, String imagePath) {
-        try {
-            if (logger == null) {
-                startTest("TEST SUITE");
-            }
-
-            logger.log(logStatus, message, MediaEntityBuilder.createScreenCaptureFromPath(imagePath).build());
-        } catch (IOException var4) {
-            logger.log(logStatus, message + " (Screenshot fail)");
+    // Cria um nó para o teste atual (chame no @Before de cada teste)
+    public static void startTest(String testName) {
+        if (extent != null) {
+            test = extent.createTest(testName);
         }
-
     }
 
-    public static void log(Status logStatus, String message) {
-        if (logger == null) {
-            startTest("TEST SUITE");
-        }
-
-        logger.log(logStatus, message);
-    }
-
-    public static void log(String message, String imagePath) {
-        log(Status.INFO, message, imagePath);
-    }
-
+    /**
+     * Registra um log de sucesso/informação SEM screenshot.
+     */
     public static void log(String message) {
-        log(Status.INFO, message);
-    }
-
-    public static void logPass(String message, String imagePath) {
-        log(Status.PASS, message, imagePath);
-    }
-
-    public static void logPass(String message) {
-        log(Status.PASS, message);
-    }
-
-    public static void logFail(String message, String imagePath) {
-        log(Status.FAIL, message, imagePath);
-    }
-
-    public static void logFail(String message) {
-        log(Status.FAIL, message);
-    }
-
-    public static void close() {
-        if (extentReport != null) {
-            extentReport.flush();
-        } else {
-            startTest("O TestCase passou!");
-            log(Status.INFO, "O teste encerrou.");
-            close();
+        System.out.println("[INFO] " + message);
+        if (test != null) {
+            test.log(Status.PASS, message);
         }
-
     }
 
-    private static void defineStatusHierarchy() {
-        List<Status> statusHierarchy = Arrays.asList(Status.FATAL, Status.FAIL, Status.ERROR, Status.PASS, Status.WARNING, Status.SKIP, Status.INFO, Status.DEBUG);
-        StatusConfigurator.getInstance().setStatusHierarchy(statusHierarchy);
+    /**
+     * Registra um log de sucesso/informação COM screenshot (padrão que você usou no click/sendKeys).
+     * @param message Mensagem do log.
+     * @param screenshotBase64 String em Base64 da captura de tela vinda da ScreenShot.capture().
+     */
+    public static void log(String message, String screenshotBase64) {
+        System.out.println("[INFO] " + message);
+        if (test != null) {
+            test.log(Status.PASS, message,
+                    MediaEntityBuilder.createScreenCaptureFromBase64String(screenshotBase64).build());
+        }
     }
 
-    private static String getNewReportPath() {
-        return String.format("./reports/report_%s.html", System.currentTimeMillis());
+    /**
+     * Registra uma falha no relatório e exibe no console.
+     * @param message Mensagem de erro capturada no catch.
+     */
+    public static void logFail(String message) {
+        System.err.println("[FAIL] " + message);
+        if (test != null) {
+            test.log(Status.FAIL, message);
+        }
+    }
+
+    /**
+     * Registra uma falha no relatório incluindo o screenshot do momento do erro.
+     */
+    public static void logFail(String message, String screenshotBase64) {
+        System.err.println("[FAIL] " + message);
+        if (test != null) {
+            test.log(Status.FAIL, message,
+                    MediaEntityBuilder.createScreenCaptureFromBase64String(screenshotBase64).build());
+        }
+    }
+
+    // Salva o relatório finalizado (chame no @AfterClass ou após toda a suite de testes)
+    public static void flushReport() {
+        if (extent != null) {
+            extent.flush();
+        }
     }
 }

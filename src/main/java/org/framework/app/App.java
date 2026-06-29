@@ -1,86 +1,113 @@
 package org.framework.app;
 
-import com.github.genium_framework.appium.support.server.AppiumServer;
-import com.github.genium_framework.server.ServerArguments;
-import io.appium.java_client.AppiumDriver;
 import io.appium.java_client.android.AndroidDriver;
-import io.appium.java_client.android.AndroidElement;
-import io.appium.java_client.ios.IOSElement;
-import org.openqa.selenium.remote.DesiredCapabilities;
+import io.appium.java_client.android.options.UiAutomator2Options;
 
-import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URL;
-import java.util.concurrent.TimeUnit;
+import java.nio.file.Path;
+import java.time.Duration;
 
-public class App {
-    private static AppiumServer server;
+public final class App {
 
-    public App() {
+    private static final String APPIUM_SERVER = "http://127.0.0.1:4723";
+
+    private App() {
     }
 
-    public static AppiumDriver<IOSElement> startIOS(String deviceName, String apkFile) throws Exception {
-        throw new Exception("iOS testing not implemented yet.");
-    }
+    /**
+     * Inicializa o driver Android utilizando um APK.
+     */
+    public static AndroidDriver startAndroid(String deviceName, String apkFile) {
 
-    public static AppiumDriver<AndroidElement> startAndroid(String deviceName, String apkFile) {
         try {
-            initAppiumServer();
-            String appFilePath = getApkFilePath(apkFile);
-            URL serverUrl = new URL("http://127.0.0.1:4723/wd/hub");
-            AppiumDriver<AndroidElement> driver = new AndroidDriver<AndroidElement>(serverUrl, configCapabilities(deviceName, appFilePath));
-            driver.manage().timeouts().implicitlyWait(5L, TimeUnit.SECONDS);
+
+            UiAutomator2Options options = new UiAutomator2Options();
+
+            options.setPlatformName("Android");
+            options.setAutomationName("UiAutomator2");
+            options.setDeviceName(deviceName);
+            options.setNoReset(true);
+            options.setApp(getApkPath(apkFile).toString());
+
+            AndroidDriver driver =
+                    new AndroidDriver(new URL(APPIUM_SERVER), options);
+
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(5));
+
             return driver;
-        } catch (MalformedURLException var5) {
-            throw new RuntimeException(var5);
+
+        } catch (MalformedURLException e) {
+            throw new RuntimeException("URL do Appium inválida.", e);
         }
     }
 
-    public static void waitForLoading() {
+    /**
+     * Inicializa utilizando appPackage/appActivity.
+     */
+    public static AndroidDriver startAndroid(
+            String deviceName,
+            String appPackage,
+            String appActivity) {
+
         try {
-            Thread.sleep(5000L);
-        } catch (InterruptedException var1) {
-            System.out.println(var1.getMessage());
+
+            UiAutomator2Options options = new UiAutomator2Options();
+
+            options.setPlatformName("Android");
+            options.setAutomationName("UiAutomator2");
+            options.setDeviceName(deviceName);
+            options.setNoReset(true);
+            options.setAppPackage(appPackage);
+            options.setAppActivity(appActivity);
+
+            AndroidDriver driver =
+                    new AndroidDriver(new URL(APPIUM_SERVER), options);
+
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(5));
+
+            return driver;
+
+        } catch (MalformedURLException e) {
+            throw new RuntimeException("URL do Appium inválida.", e);
+        }
+    }
+
+    /**
+     * Aguarda alguns segundos.
+     */
+    public static void waitForLoading() {
+
+        try {
+            Thread.sleep(5000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
 
     }
 
-    public static void stop(AppiumDriver<AndroidElement> driver) {
-        driver.quit();
-        if (server != null) {
-            server.stopServer();
+    /**
+     * Finaliza o driver.
+     */
+    public static void stop(AndroidDriver driver) {
+
+        if (driver != null) {
+            driver.quit();
         }
 
     }
 
-    private static void initAppiumServer() {
-        ServerArguments arguments = new ServerArguments();
-        arguments.setArgument("--address", "127.0.0.1");
-        arguments.setArgument("--port", "4723");
-        arguments.setArgument("--no-reset", true);
+    /**
+     * Retorna o caminho absoluto do APK.
+     */
+    private static Path getApkPath(String apkFile) {
+
+        return Path.of(
+                System.getProperty("user.dir"),
+                "apps",
+                apkFile
+        );
+
     }
 
-    private static DesiredCapabilities configCapabilities(String deviceName, String appFilePath) {
-        DesiredCapabilities capabilities = new DesiredCapabilities();
-        capabilities.setCapability("deviceName", "APOS_A8");
-        capabilities.setCapability("udid", "0123456789ABCDEF");
-        capabilities.setCapability("platformName", "Android");
-        capabilities.setCapability("platformVersion", "5.1");
-        capabilities.setCapability("noSign",true);
-        capabilities.setCapability("appPackage", "com.app.");
-        capabilities.setCapability("appActivity", "com.app.ui.view.MainActivity");
-        capabilities.setCapability("automationName", "uiautomator2");
-        capabilities.setCapability("noReset", true);
-
-
-
-        return capabilities;
-    }
-
-    private static String getApkFilePath(String apkFile) {
-        File classpathRoot = new File(System.getProperty("user.dir"));
-        File appDir = new File(classpathRoot, "/apps/");
-        File apk = new File(appDir, apkFile);
-        return apk.getAbsolutePath();
-    }
 }

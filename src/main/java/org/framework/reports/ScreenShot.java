@@ -1,77 +1,63 @@
 package org.framework.reports;
 
-import java.awt.AWTException;
-import java.awt.Rectangle;
-import java.awt.Robot;
-import java.awt.Toolkit;
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.IOException;
-
-import javax.imageio.ImageIO;
-
+import com.aventstack.extentreports.Status;
+import io.appium.java_client.AppiumDriver;
 import org.apache.commons.io.FileUtils;
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 
-import com.aventstack.extentreports.Status;
-
-import io.appium.java_client.AppiumDriver;
-import io.appium.java_client.android.AndroidElement;
+import java.io.File;
+import java.io.IOException;
+import java.util.UUID;
 
 public class ScreenShot {
 
-	public ScreenShot() {
+	// Construtor privado para evitar instanciação, já que a classe possui apenas métodos utilitários estáticos
+	private ScreenShot() {
 	}
 
+	/**
+	 * Captura a tela do dispositivo utilizando o WebDriver/AppiumDriver padrão.
+	 * Atende tanto WebDrivers puros quanto AppiumDriver (Appium 9).
+	 * * @param driver Instância do driver atual
+	 * @return Caminho relativo da imagem salva para o Extent Reports
+	 */
 	public static String capture(WebDriver driver) {
-		File source = (File) ((TakesScreenshot) driver).getScreenshotAs(OutputType.FILE);
-		String path = "./reports/imgs/" + source.getName();
+		if (driver == null) {
+			Report.log(String.valueOf(Status.WARNING), "Não foi possível capturar screenshot: WebDriver está nulo.");
+			return "";
+		}
+
+		File source = ((TakesScreenshot) driver).getScreenshotAs(OutputType.FILE);
+		// Gerando um nome único baseado em UUID para evitar sobrescrita de imagens
+		String fileName = UUID.randomUUID() + ".png";
+		String path = "./reports/imgs/" + fileName;
+
 		return saveImageFile(source, path);
 	}
 
-	public static String capture(AppiumDriver<AndroidElement> driver) {
-		File source = (File) driver.getScreenshotAs(OutputType.FILE);
-		String path = "./reports/imgs/" + source.getName();
-		return saveImageFile(source, path);
+	/**
+	 * Sobrecarga do método para aceitar explicitamente o AppiumDriver (caso prefira legibilidade no código).
+	 * Como o AppiumDriver estende WebDriver, ele delega diretamente para o método principal.
+	 * * @param driver Instância do AppiumDriver
+	 * @return Caminho relativo da imagem salva
+	 */
+	public static String capture(AppiumDriver driver) {
+		return capture((WebDriver) driver);
 	}
 
-	public static String captureFullScreen() throws AWTException {
-		String newPath = "./reports/imgs/" + System.currentTimeMillis() + ".png";
-
-		try {
-			Rectangle screenRect = new Rectangle(Toolkit.getDefaultToolkit().getScreenSize());
-			BufferedImage capture = (new Robot()).createScreenCapture(screenRect);
-			ImageIO.write(capture, "png", new File(newPath));
-		} catch (IOException var3) {
-			Report.log(Status.WARNING, "Erro ao capturar ScreenShot: " + var3.getMessage());
-		}
-
-		return newPath.replace("./reports/", "");
-	}
-
-	public static String captureRegion(int x, int y, int w, int h) throws AWTException {
-		String newPath = "./reports/imgs/" + System.currentTimeMillis() + ".png";
-
-		try {
-			Rectangle rectangle = new Rectangle(x, y, w, h);
-			BufferedImage capture = (new Robot()).createScreenCapture(rectangle);
-			ImageIO.write(capture, "png", new File(newPath));
-		} catch (IOException var7) {
-			Report.log(Status.WARNING, "Erro ao capturar ScreenShot: " + var7.getMessage());
-		}
-
-		return newPath.replace("./reports/", "");
-	}
-
+	/**
+	 * Copia o arquivo temporário de screenshot para a pasta de relatórios do projeto.
+	 */
 	private static String saveImageFile(File source, String path) {
 		try {
 			FileUtils.copyFile(source, new File(path));
-		} catch (IOException var3) {
-			Report.log(Status.FAIL, "Erro ao capturar ScreenShot: " + var3.getMessage());
+		} catch (IOException e) {
+			Report.log(String.valueOf(Status.FAIL), "Erro ao salvar o arquivo de ScreenShot: " + e.getMessage());
 		}
 
+		// Retorna o caminho limpo, sem o prefixo './reports/' para que o Extent Reports consiga linkar a imagem de forma relativa
 		return path.replace("./reports/", "");
 	}
 }

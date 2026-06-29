@@ -1,11 +1,15 @@
 package org.framework.interfaces;
 
-/**
- * Interface implementada pela classe EditText.
- * */
 public interface IEditText {
-	/**
-	 * Verifica se existe o elemento procurado na tela. Ap�s isso retorna o texto contido no elemento.
-	 * */
+
+	IEditText sendKeys(String text);
+
+	IEditText clear();
+
 	String getText();
+
+	boolean isDisplayed();
+
+	boolean isEnabled();
+
 }
